@@ -75,6 +75,50 @@ The first failure is the contract theater: reporting the scrubbing contract's qu
 The deliverable is a capacity-and-decision model: for each business-critical service, what is its exposure (volumetric, reflective, application), what stands between it and saturation (scrubbing, anycast spreading, CDN, caching, rate rules), what triggers each layer and how long the trigger takes, and what the runbook does in each scenario. Gaps in that model -- exposure without mitigation, mitigation without detection, detection without decision authority -- are the findings. The telemetry that makes the model live: flow telemetry (NetFlow/IPFIX) from every edge with per-protocol baselines and an alert threshold someone has tuned (not the vendor default), amplification-port deny counters on the edge ACLs (a deny spike is a scan or an attack in progress), scrubbing-provider dashboards correlated with your own flow views (divergence means traffic is arriving on unscrubbed paths), and -- the identifier almost everyone misses -- tracking which telemetry the on-call actually received during the last event, because "the alert fired but nobody saw it" is the most common post-incident sentence in this field. From past engagements: the most valuable DDoS artifact I ever collected was not a measurement -- it was a table. One client ran a two-hour tabletop with their runbook and, in the second hour, discovered that the authority to trigger scrubbing sat with a manager who had left the company eight months earlier and whose vendor-portal account had been disabled by offboarding. The contract was excellent, the capacity was real, and the button belonged to nobody. The networks that survive attacks are not the ones with the biggest contracts, but the ones where the first five minutes were designed and rehearsed in peacetime.
 
 **The line I will sign: DDoS resilience is not a product you buy -- it is a set of decisions you make in advance about what you will sacrifice. The attack always finds the first five minutes; whether those minutes are boring or catastrophic was decided long before the first packet arrived.**
+## The dialectic: the strongest defense, stated honestly
+
+The strongest DDoS posture I have assessed: always-on scrubbing at two providers rate limiting per source and per route at the edge, L7 challenges (JS or managed challenge) in front of login and checkout,. Stated that way, the first-five-minutes problem is solved by construction.
+
+The bypass evolution, each rung from real incidents. Always-on scrubbing dies to the path not scrubbed: the origin IP leaked in a DNS history record or status page, and the attacker aims at origin directly. Anycast dies to the concentration attack: traffic shaped to converge on one PoP, the shape the 2021-2023 HTTP/2 rapid reset class took. Rate limits die to the floor set by your own peak: an attacker at 1.05x your busiest hour is inside every threshold, by design. L7 challenges die to the residential proxy: solved by real browsers on home connections, priced at cents per thousand. The runbook dies to its untested state: the trigger needs human confirmation, the human is asleep, and the first five minutes go to a conference bridge. Where the defense genuinely holds: against the unsophisticated booter traffic that is the vast majority of attacks by count. The ceiling is economic: every rung raises the attacker's cost, and DDoS is the one class where attacker cost is the only currency that matters.
+
+## End-to-end trace: one attack packet, from botnet to origin
+
+Follow one artifact: a UDP packet from an amplification bot aimed at your edge.
+
+1. Launch. The booter instructs a reflector fleet to send DNS responses of ~60x query size to your anycast IP, spoofed as your VIP.
+2. Anycast absorption. The packet lands at the nearest scrubbing PoP; the edge absorbs it and filters reflector responses via anti-spoofing.
+3. Layer 7 arrival. A concurrent wave -- HTTPS GETs against /search from residential proxies -- passes untouched because it is low-rate and valid-TLS.
+4. Rate decision. The per-route limiter counts /search tokens; each proxy stays under the per-source floor but the aggregate exceeds the route budget, and challenging begins.
+5. Challenge economics. Real-browser challenges pass; the proxy farm solves them at scale; the challenge layer decays to a rate tax.
+6. Origin decision. The on-call engineer enables the provider's emergency diversion -- runbook step three -- routing all traffic through scrubbing for four hours.
+
+The audit lesson: hops 1-2 were handled by construction, hops 3-6 by people. Were hops 3-6 ever rehearsed? Most findings in this domain live at that handoff.
+
+## Actor tiers: the same target, three opponents
+
+Script kiddie: rents a public booter, aims at your VIP, and produces the volumetric profile always-on scrubbing was built for. Defenders see a flat graph and a Telegram brag -- the tier that makes dashboards look effective.
+
+Organized intrusion set: probes first -- origin discovery, PoP concentration, limiter floor measurement -- then spends on the wave that bypasses what they measured. Defenders see low-and-slow L7 degradation that crosses no threshold, usually misdiagnosed as a performance regression for hours.
+
+Advanced actor: attacks the economics, not the pipe: an extortion note timed to your busiest day, or degradation of one transaction flow while uptime stays green. Network telemetry shows nothing -- the traffic is legitimate in every field. Detection requires business metrics -- checkout latency, conversion -- on the same dashboards the network team watches.
+
+## Detection engineering artifact: a runbook-trigger alert in KQL
+
+The control that most organizations lack is not edge filtering -- it is the alarm that fires before the humans notice. In KQL over edge logs:
+
+```
+AzureDiagnostics
+| where Category == "FrontDoorAccessLog"
+| summarize rps=count() by bin(TimeGenerated, 1m), POP
+| summarize p95=percentile(rps, 95), max=max(rps) by POP
+| where max > 3 * p95
+```
+
+False-positive budget, argued honestly: legitimate spikes hit 2-3x baseline during launches and sales -- the 3x threshold fires two to five times a month in a retail estate, each traceable to a campaign. The multiplier is the tunable: at 2x you page on marketing; at 5x you miss the low-and-slow class entirely -- which is why the L7 limiter's challenge-rate counters belong in the same alert group, challenge-rate elevation being the earliest signal of the tier that matters. Cost: one dashboard, one page per real incident. Precondition: per-request edge logs with PoP tags, without which the concentration attack is invisible until the PoP dies.
+
+## What I would hunt next
+
+Three surfaces this topic implies. Origin exposure: I would hunt every record, history entry, and header that discloses the origin IP -- the always-on defense's single biggest dependency. The challenge-farm economics: I would test my own L7 challenge against a cheap residential proxy tier and measure the solve rate, because the measured number is worth more than the vendor's architecture diagram.
 
 ---
 
