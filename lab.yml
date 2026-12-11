@@ -1,0 +1,43 @@
+# DDoS readiness desk lab -- offline tabletop + inventory drill, ~20 minutes.
+# PURPOSE: rehearse the priced-failure-path assessment on paper before any
+# packet is sent, per the README's opsc rule that the assessment must never
+# look like the attack. No network access required.
+#
+# SETUP:
+#   1. python v5-poc\ddos-mitigation-notes-poc.py   # auditor demo on fixtures
+#   2. Replace the fixtures with your estate's real artifacts:
+#        - SCAN_EXPORT: your nmap -sU -p 19,53,123,161,11211,1900 --open
+#          results (run only with the upstream notified, per the README)
+#        - RUNBOOK_CHECKS: answers from your network lead + on-call rota
+#        - CONTRACT_CLEAN_GBPS: from the scrubbing contract's capacity line
+#   3. Run the two-hour tabletop with the runbook and the button-holders in
+#      the room (this is the most valuable purchase in the engagement):
+#        - read the declare -> trigger -> contact -> prioritize chain aloud
+#        - every step answered by "I think X does that" is a FAIL
+#        - record wall-clock time from "attack starts" to "scrubbing active"
+#
+# EMBEDDED FIXTURE (runbook-checklist.yml -- shaped like a real drill card):
+#
+# runbook:
+#   declare:
+#     authority: "NOC shift lead"          # who may declare the incident
+#     verified: 2026-01-12                 # last confirmed with the person
+#   trigger:
+#     method: "provider portal + BGP community 65000:666"
+#     holder_account_active: true          # offboarded accounts = instant FAIL
+#   contacts:
+#     isp_escalation_verified: 2023-03-04  # stale by >12 months = FAIL
+#     vendor_escalation_verified: 2025-11-20
+#   priority_order:                        # made BEFORE the attack, in writing
+#     - checkout API
+#     - storefront web
+#     - branch office VPN
+#   last_tabletop: 2024-06-01              # >12 months old = FAIL
+#
+# DRILL CHECKLIST (pass = all four):
+#   [ ] amplifier inventory built from BGP announcements, not asset register
+#   [ ] every runbook trigger-holder account verified active this quarter
+#   [ ] usable capacity computed at 60-80% of contracted clean capacity
+#   [ ] tabletop run with decision authority present, timed end to end
+#
+# ROLLBACK: nothing to roll back -- fixtures only, delete to exit.
