@@ -145,3 +145,14 @@ VERDICT: readiness = contract NO, decision chain NO, exposure OPEN
 ---
 
 **Hasan Adibara** -- Pentest Team Lead (MTN Irancell), Red Team Operations, Web & Network Penetration Testing. PTES / OWASP / MITRE ATT&CK.
+
+## The senior layer
+
+### Where it breaks at scale
+Scrubbing-center architecture review is the known work; the senior surface is *application-layer resilience* — the mitigation that absorbs the volumetric attack and dies to 50k slow requests against the login endpoint, because the autoscaling policy and the WAF rate rules were never tested against a patient adversary. At scale you are testing the estate's *degradation behavior*: what fails first, what the users see, and whether the failure is graceful.
+
+### The advanced variant
+Three lines past architecture: *cost-attack testing* (every mitigation that scales by money — CDN burst fees, scrubbing volume — is an economic attack surface; model what the adversary's cheapest attack costs the client), *origin-exposure under mitigation* (the direct-to-origin path that bypasses the CDN is usually findable from certificate history and old DNS records — test it, because the mitigation is only as strong as its enforcement), and *playbook rehearsal* (does the on-call actually know the sequence, tested in a game-day, not a document review). The advanced deliverable includes the adversary's cheapest-problem calculation.
+
+### The hand-off
+Origin-exposure discovery pairs with `osint-methodology-notes` and `dns-security-assessment`; the rate-limit economics at the application layer connect to `api-security-testing-lab`; the game-day discipline pairs with `purple-team-exercises`.
